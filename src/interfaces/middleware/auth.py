@@ -11,24 +11,35 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> dict:
     token = credentials.credentials
-    
+
     try:
         payload = jwt.decode(
             token,
-            settings.JWT_SECRET_KEY,
+            settings.JWT_SECRET,
             algorithms=[settings.JWT_ALGORITHM],
+            issuer=settings.JWT_ISSUER,
+            audience=settings.JWT_AUDIENCE,
         )
-        user_id: str = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        
-        return {
-            "user_id": user_id,
-            "email": payload.get("email"),
-            "roles": payload.get("roles", []),
-        }
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    # A refresh token is long-lived by design; accepting one here would hand out a
+    # long-lived API credential. Only an access token may call this API.
+    token_type = payload.get("typ")
+    if token_type != "access":
+        raise HTTPException(
+            status_code=401, detail="Only an access token may be used to call the API"
+        )
+
+    user_id: str = payload.get("sub")
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    return {
+        "user_id": user_id,
+        "email": payload.get("email"),
+        "roles": payload.get("roles", []),
+    }
 
 
 async def optional_user(

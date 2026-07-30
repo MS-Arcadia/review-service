@@ -1,23 +1,23 @@
 import logging
 import sys
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 from contextvars import ContextVar
 from logging import LogRecord, Filter, Formatter
 
-correlation_id_var: ContextVar[Optional[str]] = ContextVar("correlation_id", default=None)
+correlation_id_var: ContextVar[Optional[str]] = ContextVar(
+    "correlation_id", default=None
+)
 
 
 class CorrelationIdFilter(Filter):
-    
     def filter(self, record: LogRecord) -> bool:
         record.correlation_id = correlation_id_var.get() or "unknown"
         return True
 
 
 class JsonFormatter(Formatter):
-    
     def __init__(self):
         super().__init__()
         self.default_fields = {
@@ -27,7 +27,7 @@ class JsonFormatter(Formatter):
 
     def format(self, record: LogRecord) -> str:
         log_entry = {
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -49,17 +49,17 @@ class JsonFormatter(Formatter):
 
 class ConsoleFormatter(Formatter):
     COLORS = {
-        "DEBUG": "\033[36m",     # Cyan
-        "INFO": "\033[32m",      # Green
-        "WARNING": "\033[33m",   # Yellow
-        "ERROR": "\033[31m",     # Red
+        "DEBUG": "\033[36m",  # Cyan
+        "INFO": "\033[32m",  # Green
+        "WARNING": "\033[33m",  # Yellow
+        "ERROR": "\033[31m",  # Red
         "CRITICAL": "\033[41m",  # Red background
     }
     RESET = "\033[0m"
 
     def format(self, record: LogRecord) -> str:
         color = self.COLORS.get(record.levelname, self.RESET)
-        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
         corr_id = getattr(record, "correlation_id", "unknown")[:8]
 
         return (
@@ -70,7 +70,6 @@ class ConsoleFormatter(Formatter):
 
 
 class ContextLogger:
-    
     def __init__(self, name: str = "arcadia.review"):
         self.logger = logging.getLogger(name)
         self._extra: Dict[str, Any] = {}
@@ -83,7 +82,7 @@ class ContextLogger:
     def _log(self, level: int, message: str, *args, **kwargs) -> None:
         extra = kwargs.pop("extra", {})
         extra.update(self._extra)
-        
+
         corr_id = correlation_id_var.get()
         if corr_id:
             extra["correlation_id"] = corr_id
@@ -111,7 +110,6 @@ class ContextLogger:
 
 
 def setup_logging(env: str = "development") -> None:
-   
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.DEBUG if env == "development" else logging.INFO)
 
@@ -137,7 +135,6 @@ logger = ContextLogger("arcadia.review")
 
 
 class LoggerMixin:
-    
     @property
     def logger(self) -> ContextLogger:
         return ContextLogger(f"arcadia.review.{self.__class__.__name__}")

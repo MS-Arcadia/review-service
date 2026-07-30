@@ -1,12 +1,17 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List
 
-from src.domain.value_objects import ReviewText, Sentiment, ReviewStatus, ReviewReport, ReportStatus
+from src.domain.value_objects import (
+    ReviewText,
+    Sentiment,
+    ReviewStatus,
+    ReviewReport,
+    ReportStatus,
+)
 
 
 class Review:
-   
     def __init__(
         self,
         id: str,
@@ -29,7 +34,7 @@ class Review:
         self.status = status
         self.like_count = like_count
         self.dislike_count = dislike_count
-        self.created_at = created_at or datetime.utcnow()
+        self.created_at = created_at or datetime.now(timezone.utc)
         self.edited_at = edited_at
         self._reports = reports or []
         self._validate_invariant()
@@ -50,7 +55,7 @@ class Review:
     def text(self, value: str) -> None:
         new_text = ReviewText(value=value)
         self._text = new_text
-        self.edited_at = datetime.utcnow()
+        self.edited_at = datetime.now(timezone.utc)
         if self.status == ReviewStatus.ACTIVE:
             self.status = ReviewStatus.EDITED
 
@@ -91,7 +96,7 @@ class Review:
                 if report.status != ReportStatus.OPEN:
                     raise ValueError("Report already resolved")
                 report.status = ReportStatus.RESOLVED
-                report.resolved_at = datetime.utcnow().isoformat()
+                report.resolved_at = datetime.now(timezone.utc).isoformat()
                 return
         raise ValueError("Report not found")
 

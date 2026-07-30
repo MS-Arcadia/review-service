@@ -1,13 +1,12 @@
 import json
 import asyncio
-from typing import Callable, Dict, Any, Optional
+from typing import Callable, Dict, Optional
 from aiokafka import AIOKafkaConsumer
 from src.core.config import settings
 from src.core.logging import logger
 
 
 class KafkaConsumerService:
-
     def __init__(self):
         self.consumer: Optional[AIOKafkaConsumer] = None
         self.handlers: Dict[str, Callable] = {}
@@ -20,7 +19,7 @@ class KafkaConsumerService:
             group_id=settings.KAFKA_CONSUMER_GROUP,
             auto_offset_reset=settings.KAFKA_AUTO_OFFSET_RESET,
             enable_auto_commit=True,
-            value_deserializer=lambda m: json.loads(m.decode('utf-8')),
+            value_deserializer=lambda m: json.loads(m.decode("utf-8")),
         )
         await self.consumer.start()
         logger.info("Kafka consumer started")

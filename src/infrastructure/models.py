@@ -61,9 +61,7 @@ class OutboxModel(Base):
     sent_at = Column(DateTime, nullable=True)
     status = Column(String(20), nullable=False, default="PENDING")
 
-    __table_args__ = (
-        Index("idx_outbox_status_created", "status", "created_at"),
-    )
+    __table_args__ = (Index("idx_outbox_status_created", "status", "created_at"),)
 
 
 class AuditLogModel(Base):

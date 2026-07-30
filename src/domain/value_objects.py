@@ -8,8 +8,11 @@ class Sentiment(str, Enum):
     DISLIKE = "DISLIKE"
 
 
+MAX_REVIEW_WORDS = 1000
+
+
 class ReviewText(BaseModel):
-    value: str = Field(..., min_length=1, max_length=1000)
+    value: str = Field(..., min_length=1)
 
     @field_validator("value")
     @classmethod
@@ -17,6 +20,9 @@ class ReviewText(BaseModel):
         stripped = v.strip()
         if not stripped:
             raise ValueError("Review text cannot be empty")
+        word_count = len(stripped.split())
+        if word_count > MAX_REVIEW_WORDS:
+            raise ValueError(f"Review text cannot exceed {MAX_REVIEW_WORDS} words")
         return stripped
 
     def __str__(self) -> str:

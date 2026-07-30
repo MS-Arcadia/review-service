@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +9,6 @@ from src.infrastructure.models import OutboxModel
 
 
 class OutboxService:
-
     def __init__(self, session: AsyncSession):
         self.session = session
 
@@ -37,7 +36,7 @@ class OutboxService:
         stmt = (
             update(OutboxModel)
             .where(OutboxModel.id == outbox_id)
-            .values(status="SENT", sent_at=datetime.utcnow())
+            .values(status="SENT", sent_at=datetime.now(timezone.utc))
         )
         await self.session.execute(stmt)
         await self.session.commit()

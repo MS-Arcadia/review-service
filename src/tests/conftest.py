@@ -1,43 +1,56 @@
+import os
+
+# Settings() validates required env vars at import time (fail-fast in production);
+# tests need something to fail fast *with*. These are test-only values, set before
+# `src.core.config` (or anything importing it) is ever imported.
+os.environ.setdefault(
+    "DATABASE_URL", "postgresql+asyncpg://unused:unused@localhost:5432/unused"
+)
+os.environ.setdefault("JWT_SECRET", "test-only-secret-at-least-32-characters-long")
+
 import pytest
 import pytest_asyncio
-from typing import AsyncGenerator, Dict, Any, Generator
-from unittest.mock import AsyncMock, MagicMock
+from typing import AsyncGenerator, Dict, Any
+from unittest.mock import AsyncMock
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from src.core.database import Base
-from src.infrastructure.models import ReviewModel, ReactionModel, ReviewReportModel, OutboxModel, AuditLogModel
-from src.application.ports import OwnershipCheckerPort, ReviewRepositoryPort
+from src.application.ports import OwnershipCheckerPort
 from src.infrastructure.repositories import PostgresReviewRepository
-from src.infrastructure.ownership_checker import MockOwnershipChecker
 
 
-@pytest.fixture(scope="function")
-def db_session() -> Generator[Session, None, None]:
-    engine = create_engine(
-        "sqlite:///:memory:",
-        echo=True,
+@pytest_asyncio.fixture
+async def db_session() -> AsyncGenerator[AsyncSession, None]:
+    # aiosqlite in-memory, exercising the same async session/engine code path as
+    # production Postgres — a synchronous SQLite session here would hide the
+    # "missing await" class of bug the async repository is supposed to catch.
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        echo=False,
         poolclass=StaticPool,
         connect_args={"check_same_thread": False},
     )
 
-    Base.metadata.create_all(engine)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
 
-    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    SessionLocal = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
     session = SessionLocal()
 
     try:
         yield session
     finally:
-        session.rollback()
-        session.close()
-        engine.dispose()
+        await session.rollback()
+        await session.close()
+        await engine.dispose()
 
 
 @pytest.fixture
-def review_repo(db_session: Session) -> PostgresReviewRepository:
+def review_repo(db_session: AsyncSession) -> PostgresReviewRepository:
     return PostgresReviewRepository(db_session)
 
 

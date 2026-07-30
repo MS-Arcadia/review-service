@@ -1,19 +1,16 @@
 from typing import Optional, List
-from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 
-from src.domain.value_objects import Sentiment, ReviewStatus, ReportStatus
+from src.domain.value_objects import MAX_REVIEW_WORDS, Sentiment
 
 
 # ============= Request Schemas =============
 
+
 class CreateReviewRequest(BaseModel):
     game_id: str = Field(..., description="ID of the game being reviewed")
     text: str = Field(
-        ..., 
-        min_length=1, 
-        max_length=1000,
-        description="Review content (1-1000 characters)"
+        ..., min_length=1, description=f"Review content (1-{MAX_REVIEW_WORDS} words)"
     )
     sentiment: Sentiment = Field(..., description="LIKE or DISLIKE")
 
@@ -23,19 +20,17 @@ class CreateReviewRequest(BaseModel):
         stripped = v.strip()
         if not stripped:
             raise ValueError("Review text cannot be empty or whitespace only")
+        if len(stripped.split()) > MAX_REVIEW_WORDS:
+            raise ValueError(f"Review text cannot exceed {MAX_REVIEW_WORDS} words")
         return stripped
 
 
 class EditReviewRequest(BaseModel):
     text: Optional[str] = Field(
-        None,
-        min_length=1,
-        max_length=1000,
-        description="Updated review content"
+        None, min_length=1, description="Updated review content"
     )
     sentiment: Optional[Sentiment] = Field(
-        None,
-        description="Updated sentiment (LIKE or DISLIKE)"
+        None, description="Updated sentiment (LIKE or DISLIKE)"
     )
 
     @field_validator("text")
@@ -45,24 +40,21 @@ class EditReviewRequest(BaseModel):
             stripped = v.strip()
             if not stripped:
                 raise ValueError("Review text cannot be empty or whitespace only")
+            if len(stripped.split()) > MAX_REVIEW_WORDS:
+                raise ValueError(f"Review text cannot exceed {MAX_REVIEW_WORDS} words")
             return stripped
         return v
 
 
 class ReportReviewRequest(BaseModel):
     reason: str = Field(
-        ...,
-        min_length=3,
-        max_length=500,
-        description="Reason for reporting the review"
+        ..., min_length=3, max_length=500, description="Reason for reporting the review"
     )
 
 
 class ReactReviewRequest(BaseModel):
     reaction_type: str = Field(
-        ...,
-        pattern="^(LIKE|DISLIKE)$",
-        description="LIKE or DISLIKE"
+        ..., pattern="^(LIKE|DISLIKE)$", description="LIKE or DISLIKE"
     )
 
 
@@ -71,21 +63,20 @@ class ListReviewsQuery(BaseModel):
     offset: int = Field(0, ge=0, description="Number of reviews to skip")
     sort_by: str = Field(
         "created_at",
-        pattern="^(created_at|like_count|dislike_count|sentiment)$",
-        description="Field to sort by"
+        pattern="^(created_at|like_count|dislike_count)$",
+        description="Field to sort by",
     )
     sort_order: str = Field(
-        "desc",
-        pattern="^(asc|desc)$",
-        description="Sort direction"
+        "desc", pattern="^(asc|desc)$", description="Sort direction"
     )
 
 
 # ============= Response Schemas =============
 
+
 class ReviewResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    
+
     id: str = Field(..., description="Unique review identifier")
     author_id: str = Field(..., description="ID of the review author")
     game_id: str = Field(..., description="ID of the reviewed game")
@@ -103,17 +94,18 @@ class ReviewListResponse(BaseModel):
     total: int = Field(..., description="Total number of reviews for this query")
     page: int = Field(..., description="Current page number (1-indexed)")
     page_size: int = Field(..., description="Number of reviews per page")
-    
+
     @property
     def total_pages(self) -> int:
-        return (self.total + self.page_size - 1) // self.page_size if self.total > 0 else 0
+        return (
+            (self.total + self.page_size - 1) // self.page_size if self.total > 0 else 0
+        )
 
 
 class AverageRatingResponse(BaseModel):
     game_id: str = Field(..., description="ID of the game")
     average_rating: Optional[float] = Field(
-        None,
-        description="Average rating (LIKE=1, DISLIKE=0), null if no reviews"
+        None, description="Average rating (LIKE=1, DISLIKE=0), null if no reviews"
     )
     total_reviews: int = Field(..., description="Total number of reviews")
     likes: int = Field(..., description="Total number of likes")
@@ -139,9 +131,12 @@ class ReactionResponse(BaseModel):
 
 # ============= Event Schemas (for Kafka) =============
 
+
 class ReviewEventData(BaseModel):
     event_id: str = Field(..., description="Unique event identifier")
-    event_type: str = Field(..., description="Type of event (ReviewPosted, ReviewEdited, etc.)")
+    event_type: str = Field(
+        ..., description="Type of event (ReviewPosted, ReviewEdited, etc.)"
+    )
     aggregate_id: str = Field(..., description="ID of the review aggregate")
     aggregate_type: str = Field("Review", description="Type of the aggregate")
     occurred_at: str = Field(..., description="ISO timestamp of event occurrence")
@@ -153,7 +148,9 @@ class ReviewPostedEventData(ReviewEventData):
 
 
 class ReviewEditedEventData(ReviewEventData):
-    data: dict = Field(..., description="Contains author_id, game_id, old_text, new_text")
+    data: dict = Field(
+        ..., description="Contains author_id, game_id, old_text, new_text"
+    )
 
 
 class ReviewDeletedEventData(ReviewEventData):
@@ -169,6 +166,7 @@ class ReviewReactedEventData(ReviewEventData):
 
 
 # ============= Health Check =============
+
 
 class HealthResponse(BaseModel):
     status: str = Field(..., description="Service status (healthy/unhealthy)")

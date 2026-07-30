@@ -1,17 +1,53 @@
 import uuid
-from datetime import datetime
-from typing import Optional, List, Dict, Any
+from typing import List, Dict, Any
 from src.domain.entities import Review
-from src.domain.value_objects import ReviewText, Sentiment, ReviewStatus
+from src.domain.value_objects import ReviewText
 from src.domain.events import (
-    ReviewPosted, ReviewEdited, ReviewDeleted, ReviewReported, ReviewReacted
+    ReviewPosted,
+    ReviewEdited,
+    ReviewDeleted,
+    ReviewReported,
+    ReviewReacted,
+    ReviewReportResolved,
 )
-from src.application.ports import ReviewRepositoryPort, EventPublisherPort, OwnershipCheckerPort
+from src.application.ports import (
+    ReviewRepositoryPort,
+    EventPublisherPort,
+    OwnershipCheckerPort,
+)
 from src.application.dto import CreateReviewRequest, EditReviewRequest
 
 
+def _envelope(event) -> Dict[str, Any]:
+    """Build the platform's shared event envelope from a domain event."""
+    base = {
+        "event_id": event.event_id,
+        "event_type": event.event_type,
+        "schema_version": event.schema_version,
+        "occurred_at": event.occurred_at.isoformat(),
+        "producer": event.producer,
+        "aggregate_type": event.aggregate_type,
+        "aggregate_id": event.aggregate_id,
+    }
+    payload = {
+        k: v
+        for k, v in vars(event).items()
+        if k
+        not in (
+            "event_id",
+            "event_type",
+            "schema_version",
+            "occurred_at",
+            "producer",
+            "aggregate_type",
+            "aggregate_id",
+        )
+    }
+    base["payload"] = payload
+    return base
+
+
 class PostReviewUseCase:
-    
     def __init__(
         self,
         review_repo: ReviewRepositoryPort,
@@ -28,7 +64,7 @@ class PostReviewUseCase:
 
         review_id = str(uuid.uuid4())
         text_vo = ReviewText(value=request.text)
-        
+
         review = Review(
             id=review_id,
             author_id=user_id,
@@ -37,7 +73,7 @@ class PostReviewUseCase:
             sentiment=request.sentiment,
         )
 
-        saved_review = self.review_repo.save(review)
+        saved_review = await self.review_repo.save(review)
 
         event = ReviewPosted(
             aggregate_id=review_id,
@@ -50,26 +86,13 @@ class PostReviewUseCase:
         await self.event_publisher.publish_event(
             topic="review-events",
             key=review_id,
-            event={
-                "event_id": event.event_id,
-                "event_type": event.event_type,
-                "aggregate_id": event.aggregate_id,
-                "aggregate_type": event.aggregate_type,
-                "occurred_at": event.occurred_at.isoformat(),
-                "data": {
-                    "author_id": event.author_id,
-                    "game_id": event.game_id,
-                    "text": event.text,
-                    "sentiment": event.sentiment,
-                }
-            }
+            event=_envelope(event),
         )
 
         return saved_review
 
 
 class EditReviewUseCase:
-    
     def __init__(
         self,
         review_repo: ReviewRepositoryPort,
@@ -78,12 +101,14 @@ class EditReviewUseCase:
         self.review_repo = review_repo
         self.event_publisher = event_publisher
 
-    async def execute(self, review_id: str, request: EditReviewRequest, user_id: str) -> Review:
-        review = self.review_repo.find_by_id(review_id)
-        
+    async def execute(
+        self, review_id: str, request: EditReviewRequest, user_id: str
+    ) -> Review:
+        review = await self.review_repo.find_by_id(review_id)
+
         if not review:
             raise ValueError("Review not found")
-        
+
         if review.author_id != user_id:
             raise PermissionError("You can only edit your own reviews")
 
@@ -93,7 +118,7 @@ class EditReviewUseCase:
         if request.sentiment and request.sentiment != review.sentiment:
             review.sentiment = request.sentiment
 
-        saved_review = self.review_repo.save(review)
+        saved_review = await self.review_repo.save(review)
 
         event = ReviewEdited(
             aggregate_id=review_id,
@@ -106,26 +131,13 @@ class EditReviewUseCase:
         await self.event_publisher.publish_event(
             topic="review-events",
             key=review_id,
-            event={
-                "event_id": event.event_id,
-                "event_type": event.event_type,
-                "aggregate_id": event.aggregate_id,
-                "aggregate_type": event.aggregate_type,
-                "occurred_at": event.occurred_at.isoformat(),
-                "data": {
-                    "author_id": event.author_id,
-                    "game_id": event.game_id,
-                    "old_text": event.old_text,
-                    "new_text": event.new_text,
-                }
-            }
+            event=_envelope(event),
         )
 
         return saved_review
 
 
 class DeleteReviewUseCase:
-    
     def __init__(
         self,
         review_repo: ReviewRepositoryPort,
@@ -135,16 +147,16 @@ class DeleteReviewUseCase:
         self.event_publisher = event_publisher
 
     async def execute(self, review_id: str, user_id: str) -> None:
-        review = self.review_repo.find_by_id(review_id)
-        
+        review = await self.review_repo.find_by_id(review_id)
+
         if not review:
             raise ValueError("Review not found")
-        
+
         if review.author_id != user_id:
             raise PermissionError("You can only delete your own reviews")
 
         review.delete()
-        self.review_repo.save(review)
+        await self.review_repo.save(review)
 
         event = ReviewDeleted(
             aggregate_id=review_id,
@@ -155,34 +167,23 @@ class DeleteReviewUseCase:
         await self.event_publisher.publish_event(
             topic="review-events",
             key=review_id,
-            event={
-                "event_id": event.event_id,
-                "event_type": event.event_type,
-                "aggregate_id": event.aggregate_id,
-                "aggregate_type": event.aggregate_type,
-                "occurred_at": event.occurred_at.isoformat(),
-                "data": {
-                    "author_id": event.author_id,
-                    "game_id": event.game_id,
-                }
-            }
+            event=_envelope(event),
         )
 
 
 class GetReviewsUseCase:
-    
     def __init__(self, review_repo: ReviewRepositoryPort):
         self.review_repo = review_repo
 
-    def execute(
+    async def execute(
         self,
         game_id: str,
         limit: int = 20,
         offset: int = 0,
         sort_by: str = "created_at",
-        sort_order: str = "desc"
+        sort_order: str = "desc",
     ) -> List[Review]:
-        return self.review_repo.find_by_game(
+        return await self.review_repo.find_by_game(
             game_id=game_id,
             limit=limit,
             offset=offset,
@@ -192,16 +193,14 @@ class GetReviewsUseCase:
 
 
 class GetGameAverageRatingUseCase:
-    
     def __init__(self, review_repo: ReviewRepositoryPort):
         self.review_repo = review_repo
 
-    def execute(self, game_id: str) -> Dict[str, Any]:
-        return self.review_repo.get_average_rating(game_id)
+    async def execute(self, game_id: str) -> Dict[str, Any]:
+        return await self.review_repo.get_average_rating(game_id)
 
 
 class ReportReviewUseCase:
-   
     def __init__(
         self,
         review_repo: ReviewRepositoryPort,
@@ -211,16 +210,16 @@ class ReportReviewUseCase:
         self.event_publisher = event_publisher
 
     async def execute(self, review_id: str, reporter_id: str, reason: str) -> None:
-        review = self.review_repo.find_by_id(review_id)
-        
+        review = await self.review_repo.find_by_id(review_id)
+
         if not review:
             raise ValueError("Review not found")
-        
+
         if review.author_id == reporter_id:
             raise ValueError("You cannot report your own review")
 
         report = review.add_report(reporter_id, reason)
-        self.review_repo.save(review)
+        await self.review_repo.save(review)
 
         event = ReviewReported(
             aggregate_id=report.id,
@@ -232,23 +231,11 @@ class ReportReviewUseCase:
         await self.event_publisher.publish_event(
             topic="review-events",
             key=review_id,
-            event={
-                "event_id": event.event_id,
-                "event_type": event.event_type,
-                "aggregate_id": event.aggregate_id,
-                "aggregate_type": event.aggregate_type,
-                "occurred_at": event.occurred_at.isoformat(),
-                "data": {
-                    "reporter_id": event.reporter_id,
-                    "review_id": event.review_id,
-                    "reason": event.reason,
-                }
-            }
+            event=_envelope(event),
         )
 
 
 class ReactReviewUseCase:
-    
     def __init__(
         self,
         review_repo: ReviewRepositoryPort,
@@ -258,43 +245,82 @@ class ReactReviewUseCase:
         self.event_publisher = event_publisher
 
     async def execute(self, review_id: str, user_id: str, reaction_type: str) -> None:
-        review = self.review_repo.find_by_id(review_id)
-        
+        review = await self.review_repo.find_by_id(review_id)
+
         if not review:
             raise ValueError("Review not found")
-        
+
         if review.author_id == user_id:
             raise ValueError("You cannot react to your own review")
 
-        if reaction_type.upper() == "LIKE":
-            review.add_like()
-        elif reaction_type.upper() == "DISLIKE":
-            review.add_dislike()
-        else:
+        reaction_type = reaction_type.upper()
+        if reaction_type not in ("LIKE", "DISLIKE"):
             raise ValueError("Invalid reaction type. Use LIKE or DISLIKE")
 
-        self.review_repo.save(review)
+        # Idempotent per (review_id, user_id): a repeat reaction swaps or no-ops,
+        # it never double-counts.
+        await self.review_repo.react(review_id, user_id, reaction_type)
 
         event = ReviewReacted(
             aggregate_id=review_id,
             review_id=review_id,
             user_id=user_id,
-            reaction_type=reaction_type.upper(),
+            reaction_type=reaction_type,
         )
 
         await self.event_publisher.publish_event(
             topic="review-events",
             key=review_id,
-            event={
-                "event_id": event.event_id,
-                "event_type": event.event_type,
-                "aggregate_id": event.aggregate_id,
-                "aggregate_type": event.aggregate_type,
-                "occurred_at": event.occurred_at.isoformat(),
-                "data": {
-                    "review_id": event.review_id,
-                    "user_id": event.user_id,
-                    "reaction_type": event.reaction_type,
-                }
-            }
+            event=_envelope(event),
         )
+
+
+class ResolveReportUseCase:
+    """Support/Admin manually resolves a report, optionally deleting the review."""
+
+    def __init__(
+        self,
+        review_repo: ReviewRepositoryPort,
+        event_publisher: EventPublisherPort,
+    ):
+        self.review_repo = review_repo
+        self.event_publisher = event_publisher
+
+    async def execute(
+        self,
+        review_id: str,
+        report_id: str,
+        resolved_by: str,
+        delete_review: bool = False,
+    ) -> Review:
+        review = await self.review_repo.find_by_id(review_id)
+
+        if not review:
+            raise ValueError("Review not found")
+
+        report_ids = {r.id for r in review._reports}
+        if report_id not in report_ids:
+            raise ValueError("Report not found")
+
+        review.resolve_report(report_id, resolved_by)
+
+        if delete_review and review.status.value != "DELETED":
+            review.delete()
+
+        saved_review = await self.review_repo.save(review)
+
+        event = ReviewReportResolved(
+            aggregate_id=report_id,
+            review_id=review_id,
+            report_id=report_id,
+            resolved_by=resolved_by,
+            review_deleted=delete_review,
+        )
+
+        await self.event_publisher.publish_event(
+            topic="review-events",
+            key=review_id,
+            event=_envelope(event),
+        )
+
+        return saved_review
