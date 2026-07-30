@@ -1,0 +1,224 @@
+# Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+myenv/
+pyenv/
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# pyenv
+.python-version
+
+# pipenv
+Pipfile.lock
+poetry.lock
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+*.cover
+*.py,cover
+.hypothesis/
+.cache/
+
+# Mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+
+# IPython
+.ipynb_checkpoints/
+.ipython/
+
+# ============================================
+# IDEs / Editors
+# ============================================
+
+# PyCharm
+.idea/
+*.iml
+*.iws
+
+# VSCode
+.vscode/
+*.code-workspace
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+.*.swp
+
+# ============================================
+# Operating System
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+*.tmp
+*.log
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+# ============================================
+# Environment / Secrets
+# ============================================
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
+*.env
+
+# Secrets
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+credentials/
+
+# ============================================
+# Database
+# ============================================
+
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+migrations/versions/*.pyc
+alembic/versions/*.pyc
+
+# ============================================
+# Docker
+# ============================================
+
+# Docker volumes
+*.docker
+docker-compose.override.yml
+docker-compose.*.yml
+docker-compose.*.yaml
+
+# ============================================
+# Logs
+# ============================================
+
+logs/
+*.log
+*.out
+*.pid
+*.pid.lock
+
+# ============================================
+# Testing / Coverage
+# ============================================
+
+# Coverage reports
+.coverage
+coverage.xml
+*.cover
+htmlcov/
+.junit/
+test-reports/
+
+# ============================================
+# Application specific
+# ============================================
+
+# Data files
+data/
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Uploads
+uploads/
+media/
+static/uploads/
+static/media/
+
+# ============================================
+# Project specific - Review Service
+# ============================================
+
+# Outbox processing (temp files)
+outbox_processed/
+
+# Local test database
+review_test.db
+test_review.db
+
+# Alembic migrations (local)
+alembic.ini.local
+alembic/README
+alembic/script.py.mako  # optional, but keep if customized
+
+# ============================================
+# Misc
+# ============================================
+
+# Jupyter Notebooks
+*.ipynb
+
+# Profiling data
+*.prof
+
+# MyPy
+.mypy_cache/
+
+# Pyre
+.pyre/
+
+# Pytype
+.pytype/
+
+# Cython
+cython_debug/
