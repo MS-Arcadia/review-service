@@ -52,10 +52,12 @@ class KafkaProducerService:
             bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
             enable_idempotence=True,
             acks="all",
-            retries=5,
+            # This aiokafka version's AIOKafkaProducer.__init__ has neither
+            # `retries` nor `max_in_flight_requests_per_connection` —
+            # `enable_idempotence=True` is what bounds in-flight requests and
+            # makes retrying safe on this client, with no count to configure.
             value_serializer=lambda v: json.dumps(v).encode("utf-8"),
             key_serializer=lambda k: k.encode("utf-8") if k else None,
-            max_in_flight_requests_per_connection=1,
         )
         await self.producer.start()
         self._started = True
