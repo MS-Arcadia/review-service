@@ -175,7 +175,7 @@ async def test_get_game_reviews(
                 "/api/reviews/",
                 json={
                     "game_id": sample_review_data["game_id"],
-                    "text": f"Review {i+1}",
+                    "text": f"Review {i + 1}",
                     "sentiment": "LIKE" if i % 2 == 0 else "DISLIKE",
                 },
                 headers={"Authorization": "Bearer fake-token"},
@@ -214,7 +214,7 @@ async def test_get_game_rating(
                 "/api/reviews/",
                 json={
                     "game_id": sample_review_data["game_id"],
-                    "text": f"Review {i+1}",
+                    "text": f"Review {i + 1}",
                     "sentiment": "LIKE" if i < 2 else "DISLIKE",
                 },
                 headers={"Authorization": "Bearer fake-token"},

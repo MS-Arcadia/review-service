@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 
 from src.core.database import Base
-from src.infrastructure.models import ReviewModel, ReactionModel, ReviewReportModel, OutboxModel
+from src.infrastructure.models import (
+    ReviewModel,
+    ReactionModel,
+    ReviewReportModel,
+    OutboxModel,
+)
 from src.core.config import settings
 
 config = context.config
