@@ -34,7 +34,7 @@ class Review:
         self.status = status
         self.like_count = like_count
         self.dislike_count = dislike_count
-        self.created_at = created_at or datetime.now(timezone.utc)
+        self.created_at = created_at or datetime.now(timezone.utc).replace(tzinfo=None)
         self.edited_at = edited_at
         self._reports = reports or []
         self._validate_invariant()
@@ -55,7 +55,7 @@ class Review:
     def text(self, value: str) -> None:
         new_text = ReviewText(value=value)
         self._text = new_text
-        self.edited_at = datetime.now(timezone.utc)
+        self.edited_at = datetime.now(timezone.utc).replace(tzinfo=None)
         if self.status == ReviewStatus.ACTIVE:
             self.status = ReviewStatus.EDITED
 
@@ -96,7 +96,7 @@ class Review:
                 if report.status != ReportStatus.OPEN:
                     raise ValueError("Report already resolved")
                 report.status = ReportStatus.RESOLVED
-                report.resolved_at = datetime.now(timezone.utc).isoformat()
+                report.resolved_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 return
         raise ValueError("Report not found")
 

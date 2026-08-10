@@ -36,7 +36,7 @@ class OutboxService:
         stmt = (
             update(OutboxModel)
             .where(OutboxModel.id == outbox_id)
-            .values(status="SENT", sent_at=datetime.now(timezone.utc))
+            .values(status="SENT", sent_at=datetime.now(timezone.utc).replace(tzinfo=None))
         )
         await self.session.execute(stmt)
         await self.session.commit()

@@ -38,7 +38,7 @@ async def get_current_user(
     return {
         "user_id": user_id,
         "email": payload.get("email"),
-        "roles": payload.get("roles", []),
+        "roles": [payload.get("role")] if payload.get("role") else [],
     }
 
 
