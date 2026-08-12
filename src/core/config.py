@@ -7,7 +7,13 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "Review Service"
     APP_ENV: str = "development"
-    DEBUG: bool = True
+    # Off by default, and opted into rather than out of. It drives SQLAlchemy's
+    # echo and uvicorn's reload — both development conveniences — and defaulting
+    # it on meant every deployment that did not think to set it printed every SQL
+    # statement the outbox dispatcher issued into the platform's log stream.
+    # Same reasoning as DATABASE_URL below: the unsafe value should not be what
+    # you get by saying nothing.
+    DEBUG: bool = False
 
     # HTTP
     HTTP_PORT: int = 8088

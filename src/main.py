@@ -9,7 +9,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from src.core.config import settings
 from src.core.database import engine, Base, AsyncSessionLocal, check_database
 from src.core.errors import install_error_handlers
-from src.core.logging import logger
+from src.core.logging import logger, setup_logging
 from src.interfaces.api.routes import router
 from src.interfaces.middleware.correlation import CorrelationIdMiddleware
 from src.infrastructure.kafka_consumer import KafkaConsumerService
@@ -93,6 +93,13 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
     logger.info("Review Service stopped")
 
+
+# Before anything constructs a logger. setup_logging was written and never
+# called, so this service ran on Python's default configuration: plain-text
+# lines instead of JSON, no correlation id on any of them, and SQLAlchemy's
+# engine logger left at INFO — which put every SQL statement the outbox
+# dispatcher issued into the platform's log stream, three lines per poll.
+setup_logging(settings.APP_ENV)
 
 app = FastAPI(
     title=settings.APP_NAME,
