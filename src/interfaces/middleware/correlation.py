@@ -1,3 +1,4 @@
+import time
 import uuid
 from typing import Optional
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -5,6 +6,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from src.core.logging import correlation_id_var, logger
+
+_QUIET_PATHS = frozenset({"/livez", "/readyz", "/healthz", "/metrics"})
 
 
 class CorrelationIdMiddleware(BaseHTTPMiddleware):
@@ -20,15 +23,29 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
 
         logger.debug(f"Processing request: {request.method} {request.url.path}")
 
+        started = time.perf_counter()
         try:
             response = await call_next(request)
 
             response.headers[self.RESPONSE_HEADER] = correlation_id
 
-            logger.debug(
-                f"Request completed: {request.method} {request.url.path} "
-                f"→ {response.status_code}"
-            )
+            # INFO, not DEBUG. This is the service's only access line, and at
+            # production log level a DEBUG one is never emitted — which left the
+            # platform's log stream with uvicorn's plain-text line for this
+            # service and nothing carrying a correlation id.
+            #
+            # Probe paths are excluded: kubelet hits them several times a minute
+            # and they say nothing about the platform.
+            if request.url.path not in _QUIET_PATHS:
+                logger.info(
+                    "request",
+                    extra={
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status": response.status_code,
+                        "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                    },
+                )
 
             return response
 

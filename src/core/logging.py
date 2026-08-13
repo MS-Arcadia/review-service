@@ -130,6 +130,24 @@ def setup_logging(env: str = "development") -> None:
     logging.getLogger("sqlalchemy").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
+    # uvicorn installs its own handlers and does not propagate, so everything
+    # above missed it and its lines went out as plain text beside this service's
+    # JSON. Clearing the handlers routes uvicorn's startup and error output
+    # through the same formatter.
+    #
+    # uvicorn.access is silenced outright rather than reformatted: it is written
+    # by the protocol layer after the ASGI app has returned, which is outside the
+    # scope of the correlation id, so it can never carry one. The access line
+    # comes from CorrelationIdMiddleware, where the id is in scope.
+    for name in ("uvicorn", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers = []
+        uvicorn_logger.propagate = True
+
+    access_logger = logging.getLogger("uvicorn.access")
+    access_logger.handlers = []
+    access_logger.propagate = False
+
 
 logger = ContextLogger("arcadia.review")
 
