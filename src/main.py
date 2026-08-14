@@ -108,8 +108,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(CorrelationIdMiddleware)
-
 install_error_handlers(app)
 app.include_router(router)
 
@@ -129,6 +127,18 @@ async def _observe(request: Request, call_next):
         elapsed
     )
     return response
+
+
+# Added last, deliberately: Starlette's add_middleware() prepends, so whichever
+# middleware is registered last ends up outermost — directly under ServerErrorMiddleware,
+# with nothing else between them. This used to be added before `_observe`, which put
+# metrics outer and correlation inner. BaseHTTPMiddleware runs everything inside it in a
+# separate anyio task and, on an exception, re-raises it back in the *parent* task rather
+# than the one where it originated — so the id this middleware sets was invisible by the
+# time install_error_handlers's catch-all `Exception` handler (which Starlette pulls out
+# into ServerErrorMiddleware regardless of where it is registered) tried to log with it.
+# Being outermost removes that hop.
+app.add_middleware(CorrelationIdMiddleware)
 
 
 @app.get("/livez", include_in_schema=False)

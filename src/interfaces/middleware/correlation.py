@@ -17,7 +17,19 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         correlation_id = self._get_or_generate_correlation_id(request)
 
-        token = correlation_id_var.set(correlation_id)
+        # No `finally: correlation_id_var.reset(...)` — there used to be one, and it ran
+        # as an unhandled exception unwound through this frame, before the exception
+        # reached install_error_handlers's catch-all `Exception` handler. Starlette pulls
+        # a handler registered for `Exception` out into ServerErrorMiddleware, which sits
+        # outside every user middleware including this one — so by the time that handler
+        # logged "unhandled exception" and built the 500 response, the id this request
+        # arrived with was already gone. The `except` block below, which logs "Request
+        # failed" from inside this same frame, always had it correctly — which is what
+        # made the gap easy to miss: one of the two lines for a failing request was right.
+        #
+        # Not resetting costs nothing: uvicorn gives every request its own asyncio Task,
+        # so this ContextVar can never leak from one request into another regardless.
+        correlation_id_var.set(correlation_id)
 
         request.state.correlation_id = correlation_id
 
@@ -56,8 +68,6 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
                 exc_info=True,
             )
             raise
-        finally:
-            correlation_id_var.reset(token)
 
     def _get_or_generate_correlation_id(self, request: Request) -> str:
         correlation_id = request.headers.get(self.HEADER_NAME)
