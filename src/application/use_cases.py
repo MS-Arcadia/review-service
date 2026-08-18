@@ -298,9 +298,11 @@ class ResolveReportUseCase:
         if not review:
             raise ValueError("Review not found")
 
-        report_ids = {r.id for r in review._reports}
-        if report_id not in report_ids:
+        report = next((r for r in review._reports if r.id == report_id), None)
+        if not report:
             raise ValueError("Report not found")
+
+        reporter_id = report.reporter_id
 
         review.resolve_report(report_id, resolved_by)
 
@@ -315,6 +317,7 @@ class ResolveReportUseCase:
             report_id=report_id,
             resolved_by=resolved_by,
             review_deleted=delete_review,
+            reporter_id=reporter_id,
         )
 
         await self.event_publisher.publish_event(
@@ -324,3 +327,17 @@ class ResolveReportUseCase:
         )
 
         return saved_review
+
+
+class ListOpenReportsUseCase:
+    def __init__(self, review_repo: ReviewRepositoryPort):
+        self.review_repo = review_repo
+
+    async def execute(self, limit: int = 20, offset: int = 0) -> Dict[str, Any]:
+        reports, total = await self.review_repo.find_open_reports(limit, offset)
+        return {
+            "reports": [report.model_dump() for report in reports],
+            "total": total,
+            "page": offset // limit + 1,
+            "page_size": limit,
+        }

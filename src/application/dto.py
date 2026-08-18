@@ -67,3 +67,20 @@ class ReportReviewRequest(BaseModel):
 
 class ReactReviewRequest(BaseModel):
     reaction_type: str  # LIKE | DISLIKE
+
+
+class ReportResponse(BaseModel):
+    id: str
+    review_id: str
+    reporter_id: str
+    reason: str
+    status: str
+    created_at: Optional[str] = None
+    resolved_at: Optional[str] = None
+
+
+class ReportListResponse(BaseModel):
+    reports: List[ReportResponse]
+    total: int
+    page: int
+    page_size: int

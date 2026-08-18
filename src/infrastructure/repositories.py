@@ -316,3 +316,24 @@ class PostgresReviewRepository(ReviewRepositoryPort):
         db_reports = (await self.session.execute(report_stmt)).scalars().all()
         reports = [_to_domain_report(r) for r in db_reports]
         return _to_domain_review(db_review, reports)
+
+    async def find_open_reports(
+        self, limit: int = 20, offset: int = 0
+    ) -> tuple[list[ReviewReport], int]:
+        count_stmt = (
+            select(func.count())
+            .select_from(ReviewReportModel)
+            .where(ReviewReportModel.status == ReportStatus.OPEN.value)
+        )
+        total = (await self.session.execute(count_stmt)).scalar() or 0
+
+        stmt = (
+            select(ReviewReportModel)
+            .where(ReviewReportModel.status == ReportStatus.OPEN.value)
+            .order_by(asc(ReviewReportModel.created_at))
+            .limit(limit)
+            .offset(offset)
+        )
+        result = await self.session.execute(stmt)
+        db_reports = result.scalars().all()
+        return [_to_domain_report(r) for r in db_reports], total

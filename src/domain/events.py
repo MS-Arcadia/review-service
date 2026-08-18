@@ -151,6 +151,7 @@ class ReviewReportResolved(DomainEvent):
     report_id: str
     resolved_by: str
     review_deleted: bool
+    reporter_id: str
 
     def __init__(
         self,
@@ -159,6 +160,7 @@ class ReviewReportResolved(DomainEvent):
         report_id: str,
         resolved_by: str,
         review_deleted: bool,
+        reporter_id: str,
     ):
         super().__init__(
             event_id=_new_event_id(),
@@ -173,3 +175,4 @@ class ReviewReportResolved(DomainEvent):
         self.report_id = report_id
         self.resolved_by = resolved_by
         self.review_deleted = review_deleted
+        self.reporter_id = reporter_id

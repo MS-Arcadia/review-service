@@ -16,6 +16,7 @@ from src.application.use_cases import (
     ReportReviewUseCase,
     ReactReviewUseCase,
     ResolveReportUseCase,
+    ListOpenReportsUseCase,
 )
 from src.application.ports import OwnershipCheckerPort
 from src.application.dto import (
@@ -26,6 +27,7 @@ from src.application.dto import (
     AverageRatingResponse,
     ReportReviewRequest,
     ReactReviewRequest,
+    ReportListResponse,
 )
 from src.interfaces.middleware.auth import get_current_user
 
@@ -196,6 +198,18 @@ async def get_game_rating(
     use_case = GetGameAverageRatingUseCase(review_repo)
     result = await use_case.execute(game_id)
     return AverageRatingResponse(**result)
+
+
+@router.get("/reports", response_model=ReportListResponse)
+async def list_open_reports(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    current_user: dict = Depends(require_staff),
+    review_repo: PostgresReviewRepository = Depends(get_review_repo),
+):
+    use_case = ListOpenReportsUseCase(review_repo)
+    result = await use_case.execute(limit=limit, offset=offset)
+    return ReportListResponse(**result)
 
 
 @router.post("/{review_id}/report", status_code=201)

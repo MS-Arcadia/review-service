@@ -1,6 +1,11 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from typing import Optional, List, Dict, Any
+from typing import TYPE_CHECKING, Optional, List, Dict, Any, Tuple
 from src.domain.entities import Review
+
+if TYPE_CHECKING:
+    from src.domain.value_objects import ReviewReport
 
 
 class ReviewRepositoryPort(ABC):
@@ -39,6 +44,12 @@ class ReviewRepositoryPort(ABC):
 
     @abstractmethod
     async def react(self, review_id: str, user_id: str, reaction_type: str) -> Review:
+        pass
+
+    @abstractmethod
+    async def find_open_reports(
+        self, limit: int = 20, offset: int = 0
+    ) -> Tuple[List["ReviewReport"], int]:
         pass
 
 
