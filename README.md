@@ -9,20 +9,87 @@ average rating) are open; writes require an access token.
 
 Clean Architecture, organised by layer rather than by framework:
 
-```
-src/
-  domain/          entities, value objects, domain events — no framework, no I/O
-  application/      use cases, ports (repository/publisher/ownership-checker interfaces), DTOs
-  infrastructure/    Postgres repository, Kafka producer/consumer, transactional outbox,
-                     the HTTP client that asks catalog-service about ownership
-  interfaces/        FastAPI routes, request/response schemas, JWT middleware
-  core/              settings, the async DB session, the RFC 7807 error taxonomy, logging
+```mermaid
+graph TB
+    intf["<b>interfaces/</b><br/>FastAPI routes, schemas,<br/>JWT + correlation middleware"]
+    app["<b>application/</b><br/>use cases, ports, DTOs"]
+    dom["<b>domain/</b><br/>Review, Rating, Report,<br/>domain events<br/><i>no framework, no I/O</i>"]
+    infra["<b>infrastructure/</b><br/>Postgres repository, Kafka<br/>producer/consumer, outbox,<br/>catalog ownership client"]
+    core["<b>core/</b><br/>settings, session, RFC 7807<br/>taxonomy, logging"]
+
+    intf --> app --> dom
+    infra --> app
+    core -.-> intf & infra
+
+    classDef i fill:#5b9bd5,stroke:#3d7ab5,color:#fff
+    classDef a fill:#2d7dd2,stroke:#1a5a9e,color:#fff
+    classDef d fill:#f5a623,stroke:#c4841c,color:#000
+    classDef c fill:#7d5ba6,stroke:#5c4179,color:#fff
+    class intf,infra i
+    class app a
+    class dom d
+    class core c
 ```
 
 Writes go through the transactional outbox: a use case saves domain state and an
 outbox row in the same transaction, and a background dispatcher polls the outbox
 and publishes to Kafka — so a review is never persisted without its event
 eventually going out, and vice versa.
+
+## Use cases
+
+| # | Use case | Actor | Notes |
+|---|---|---|---|
+| 1 | Post a review | Owner of the game | Ownership is checked against Catalog's entitlement route |
+| 2 | Edit own review | Author | |
+| 3 | Delete own review | Author | |
+| 4 | Read a game's reviews | Anyone | Public, paginated |
+| 5 | Read a game's average rating | Anyone | Public |
+| 6 | React to a review | Basic user | LIKE or DISLIKE, never on your own |
+| 7 | Report a review | Basic user | Enters the moderation queue |
+| 8 | Resolve a report | Support / Admin | Optionally deletes the review |
+
+Requirement 1.7's subtlety, and the reason ownership is checked by *entitlement* rather
+than *current ownership*: somebody who bought a game, played it and refunded it is still
+entitled to an opinion about it. Catalog answers `ever_owned` separately from `active` for
+exactly this.
+
+## How it talks to the rest of the platform
+
+```mermaid
+graph LR
+    gw["api-gateway"] -->|"REST /reviews/*"| r["review-service"]
+    r -->|"REST: has this user<br/>ever owned this game?"| cat["catalog-service"]
+    auth["auth-profile-service"] -->|"user-events"| r
+    cat -->|"game-events"| r
+    r -->|"review-events:<br/>ReviewPosted, ReviewDeleted,<br/>RatingChanged"| topic(("review-events"))
+    topic --> notif["notification-service"]
+    topic --> reco["recommendation-service"]
+
+    classDef s fill:#2d7dd2,stroke:#1a5a9e,color:#fff
+    classDef t fill:#f5a623,stroke:#c4841c,color:#000
+    class gw,r,cat,auth,notif,reco s
+    class topic t
+```
+
+| Direction | Peer | Why |
+|---|---|---|
+| Calls out (sync) | catalog-service | The entitlement check that gates posting a review |
+| Consumes | `user-events` | Author display names |
+| Consumes | `game-events` | Which games exist and are published |
+| Publishes | `review-events` | Notification tells the developer; Recommendation treats a review as a taste signal |
+
+## Infrastructure
+
+| Concern | Choice |
+|---|---|
+| Language | Python 3.13, FastAPI |
+| Storage | PostgreSQL — `arcadia_review`, SQLAlchemy 2 async + Alembic |
+| Messaging | Kafka, transactional outbox with a `review-events.dlq` |
+| Logging | JSON, correlation id per line |
+| Metrics | `arcadia_http_*` |
+| Port | 8088 |
+| Deployment | 1 replica, HPA to 4 at 70% CPU |
 
 ## API
 
